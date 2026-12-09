@@ -14,18 +14,18 @@ import {
 } from 'firebase/firestore';
 
 export const firebaseConfig = {
-  apiKey: 'AIzaSyDMyAsW6hy3lS7nJuSVnyrLz563hm1366w',
-  authDomain: 'echec-et-map.firebaseapp.com',
-  projectId: 'echec-et-map',
-  storageBucket: 'echec-et-map.firebasestorage.app',
-  messagingSenderId: '453614005696',
-  appId: '1:453614005696:web:7fc04cb93c47145d472c25',
+  apiKey: 'AIzaSyDf7491O6UUMeOwpsGI1Bf_aZw1oHNV6mw',
+  authDomain: 'echec-et-map-2.firebaseapp.com',
+  projectId: 'echec-et-map-2',
+  storageBucket: 'echec-et-map-2.firebasestorage.app',
+  messagingSenderId: '514559445268',
+  appId: '1:514559445268:web:666501b5e8d91d03565a01',
 };
 
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = initializeFirestore(app, {
-  experimentalForceLongPolling: true,
+  experimentalAutoDetectLongPolling: true,
 });
 export const googleProvider = new GoogleAuthProvider();
 
@@ -178,7 +178,7 @@ export function formatFirebaseHelpError(error: unknown): string {
     raw.includes('auth/configuration-not-found') ||
     raw.includes('auth/operation-not-allowed')
   ) {
-    return 'Authentication Google n’est pas encore activée dans votre projet Firebase (echec-et-map). Ouvrez Authentication → Sign-in method → activez Google.';
+    return 'Authentication Google n’est pas encore activée dans votre projet Firebase (echec-et-map-2). Ouvrez Authentication → Sign-in method → activez Google.';
   }
   if (raw.includes('auth/unauthorized-domain')) {
     return `Domaine non autorisé dans Firebase Auth (${window.location.hostname}). Ajoutez ce domaine dans Authentication → Paramètres → Domaines autorisés.`;
@@ -197,7 +197,7 @@ export function formatFirebaseHelpError(error: unknown): string {
     raw.includes('database (default) does not exist') ||
     raw.includes('La base Firestore')
   ) {
-    return 'La base Firestore n’est pas encore créée dans votre projet Firebase (echec-et-map). Ouvrez « Config Firebase » puis cliquez sur « Créer une base de données » dans Firestore.';
+    return 'La base Firestore n’est pas encore créée dans votre projet Firebase (echec-et-map-2). Ouvrez « Config Firebase » puis cliquez sur « Créer une base de données » dans Firestore.';
   }
   if (
     raw.includes('Failed to get document') ||
