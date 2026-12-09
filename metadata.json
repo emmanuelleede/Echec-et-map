@@ -1,0 +1,6 @@
+{
+  "name": "Échecs & Conquête",
+  "description": "Jeu d'échecs stratégique inspiré de Risk : conquérez les pays du monde en équipe à travers des séries de duels échiquéens, entraînez-vous contre un bot et jouez dans des styles Love Is War, Hazbin Hotel, Pokémon ou Hollow Knight.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

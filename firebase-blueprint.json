@@ -1,0 +1,57 @@
+{
+  "entities": {
+    "CampaignMap": {
+      "title": "CampaignMap",
+      "description": "Online Risk-style chess conquest campaign shared between two players or teams.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "isOnline": { "type": "boolean" },
+        "joinCode": { "type": "string", "maxLength": 12 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "memberUids": { "type": "array" },
+        "teamA": { "type": "object" },
+        "teamB": { "type": "object" },
+        "countries": { "type": "object" },
+        "challenges": { "type": "array" },
+        "pendingRemises": { "type": "object" },
+        "activeMatchIds": { "type": "object" }
+      },
+      "required": ["id", "name", "ownerUid", "memberUids", "teamA", "teamB"]
+    },
+    "LiveChessMatch": {
+      "title": "LiveChessMatch",
+      "description": "Real-time synchronized chess duel for a specific territory.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 160 },
+        "campaignId": { "type": "string", "maxLength": 128 },
+        "countryId": { "type": "string", "maxLength": 32 },
+        "fen": { "type": "string", "maxLength": 200 },
+        "moves": { "type": "array" },
+        "whiteTeam": { "type": "string", "enum": ["teamA", "teamB"] },
+        "blackTeam": { "type": "string", "enum": ["teamA", "teamB"] },
+        "whiteUid": { "type": "string", "maxLength": 128 },
+        "blackUid": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["playing", "finished"] },
+        "outcome": { "type": "string" },
+        "reason": { "type": "string", "maxLength": 120 },
+        "memberUids": { "type": "array" }
+      },
+      "required": ["id", "campaignId", "countryId", "fen", "status", "memberUids"]
+    }
+  },
+  "firestore": {
+    "/campaigns/{campaignId}": {
+      "schema": { "$ref": "#/entities/CampaignMap" },
+      "description": "Shared conquest campaign documents."
+    },
+    "/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/LiveChessMatch" },
+      "description": "Live multiplayer chess game states."
+    }
+  }
+}
