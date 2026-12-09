@@ -509,46 +509,27 @@ export function App() {
 
   const handleDeleteCampaign = async (camp: CampaignMap) => {
     if (deletingCampaignId) return;
-    if (!camp.isOnline && campaigns.length <= 1) {
-      setNoticeBanner('Gardez au moins un challenge local ou créez-en un nouveau avant de supprimer celui-ci.');
-      setConfirmDeleteCampaignId(null);
-      return;
-    }
 
     setDeletingCampaignId(camp.id);
     try {
+      const nextRemaining = campaigns.filter((c) => c.id !== camp.id);
+
       if (camp.isOnline && firebaseUser) {
         const result = await deleteOrLeaveOnlineCampaign(camp, firebaseUser.uid);
         setOnlineCampaigns((prev) => prev.filter((c) => c.id !== camp.id));
         setLocalCampaigns((prev) => prev.filter((c) => c.id !== camp.id));
-        const nextRemaining = campaigns.filter((c) => c.id !== camp.id);
-        if (nextRemaining.length === 0) {
-          const starter = createStarterCampaignsForPlayer(
-            playerPseudo || firebaseUser.displayName || 'Joueur',
-            'Bot Tacticien',
-            true,
-            'tactician',
-            '#3B82F6',
-            '#EF4444'
-          );
-          setLocalCampaigns(starter);
-          setActiveCampaignId(starter[0].id);
-        } else if (activeCampaignId === camp.id) {
-          setActiveCampaignId(nextRemaining[0].id);
-        }
         setNoticeBanner(
           result === 'deleted'
             ? `Challenge en ligne « ${camp.name} » supprimé.`
             : `Vous avez quitté le challenge « ${camp.name} ».`
         );
       } else {
-        const remainingLocal = localCampaigns.filter((c) => c.id !== camp.id);
-        setLocalCampaigns(remainingLocal);
-        const nextRemaining = campaigns.filter((c) => c.id !== camp.id);
-        if (activeCampaignId === camp.id && nextRemaining.length > 0) {
-          setActiveCampaignId(nextRemaining[0].id);
-        }
+        setLocalCampaigns((prev) => prev.filter((c) => c.id !== camp.id));
         setNoticeBanner(`Challenge « ${camp.name} » supprimé.`);
+      }
+
+      if (activeCampaignId === camp.id) {
+        setActiveCampaignId(nextRemaining[0]?.id ?? '');
       }
       setConfirmDeleteCampaignId(null);
     } catch (err) {
@@ -870,7 +851,7 @@ export function App() {
       ? activeCampaign.countries[challengeTargetCountry.id]
       : undefined;
 
-  const needsOnboarding = !playerPseudo || campaigns.length === 0;
+  const needsOnboarding = !playerPseudo;
   const activeLiveMatchOnSelected =
     activeCampaign?.isOnline && activeCampaign.activeMatchIds?.[selectedCountry.id];
 
@@ -1472,8 +1453,36 @@ export function App() {
               </div>
             )}
 
+            {/* Empty State when all challenges were deleted */}
+            {(activeTab === 'map' || activeTab === 'countries') && !activeCampaign && (
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/65 p-8 text-center space-y-4">
+                <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+                  Aucun challenge actif
+                </h2>
+                <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                  Créez un nouveau challenge pour générer un code ou rejoignez celui d’un ami dans l’onglet Challenges.
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowNewCampaignModal(true)}
+                    className="px-4 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-semibold"
+                  >
+                    Créer un challenge
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('teams')}
+                    className="px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-sm font-medium"
+                  >
+                    Ouvrir les Challenges
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* TAB 4: CHALLENGES HUB */}
-            {activeTab === 'teams' && activeCampaign && (
+            {activeTab === 'teams' && (
               <ChallengesHub
                 campaigns={campaigns}
                 activeCampaign={activeCampaign}

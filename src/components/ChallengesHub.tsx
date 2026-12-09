@@ -20,7 +20,7 @@ import { CountryFlagBadge } from '../data/countryFlags';
 
 interface ChallengesHubProps {
   campaigns: CampaignMap[];
-  activeCampaign: CampaignMap;
+  activeCampaign?: CampaignMap;
   currentUserUid?: string | null;
   isSignedIn: boolean;
   authBusy: boolean;
@@ -245,13 +245,17 @@ export const ChallengesHub: React.FC<ChallengesHubProps> = ({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {campaigns.map((camp) => {
-            const isCurrent = camp.id === activeCampaign.id;
+          {campaigns.length === 0 ? (
+            <div className="col-span-full rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-6 text-center text-sm text-slate-500 dark:text-slate-400">
+              Aucun challenge pour le moment. Créez un challenge ou entrez le code d’un ami ci-dessus.
+            </div>
+          ) : (
+            campaigns.map((camp) => {
+            const isCurrent = camp.id === activeCampaign?.id;
             const isGuest =
               Boolean(camp.isOnline) &&
               Boolean(currentUserUid) &&
               camp.ownerUid !== currentUserUid;
-            const canDelete = Boolean(camp.isOnline) || campaigns.length > 1;
             const countA = Object.values(camp.countries).filter(
               (c) => c.occupant === 'teamA'
             ).length;
@@ -357,40 +361,39 @@ export const ChallengesHub: React.FC<ChallengesHubProps> = ({
                     <span>{isCurrent ? 'Jouer' : 'Jouer ce challenge'}</span>
                   </button>
 
-                  {canDelete &&
-                    (confirmDeleteCampaignId === camp.id ? (
-                      <div className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/60 text-xs shrink-0">
-                        <button
-                          type="button"
-                          disabled={deletingCampaignId === camp.id}
-                          onClick={() => void onConfirmDelete(camp)}
-                          className="font-semibold text-rose-700 dark:text-rose-200 hover:underline disabled:opacity-50"
-                        >
-                          {deletingCampaignId === camp.id ? '...' : 'Confirmer'}
-                        </button>
-                        <span className="text-rose-300 dark:text-rose-700">|</span>
-                        <button
-                          type="button"
-                          onClick={() => onRequestDelete(null)}
-                          className="text-slate-600 dark:text-slate-300 hover:underline"
-                        >
-                          Annuler
-                        </button>
-                      </div>
-                    ) : (
+                  {confirmDeleteCampaignId === camp.id ? (
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/60 text-xs shrink-0">
                       <button
                         type="button"
-                        onClick={() => onRequestDelete(camp.id)}
-                        className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-rose-300 dark:hover:border-rose-800 text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 text-xs font-medium transition-colors shrink-0"
+                        disabled={deletingCampaignId === camp.id}
+                        onClick={() => void onConfirmDelete(camp)}
+                        className="font-semibold text-rose-700 dark:text-rose-200 hover:underline disabled:opacity-50"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>{isGuest ? 'Quitter' : 'Supprimer'}</span>
+                        {deletingCampaignId === camp.id ? '...' : 'Confirmer'}
                       </button>
-                    ))}
+                      <span className="text-rose-300 dark:text-rose-700">|</span>
+                      <button
+                        type="button"
+                        onClick={() => onRequestDelete(null)}
+                        className="text-slate-600 dark:text-slate-300 hover:underline"
+                      >
+                        Annuler
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onRequestDelete(camp.id)}
+                      className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-rose-300 dark:hover:border-rose-800 text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 text-xs font-medium transition-colors shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>{isGuest ? 'Quitter' : 'Supprimer'}</span>
+                    </button>
+                  )}
                 </div>
               </div>
             );
-          })}
+          }))}
         </div>
       </section>
 
@@ -400,8 +403,8 @@ export const ChallengesHub: React.FC<ChallengesHubProps> = ({
           <span className="inline-flex items-center gap-2">
             <Users className="w-4 h-4 text-slate-500" />
             <span>
-              Équipes, historique des remises en jeu &amp; configuration Firebase (
-              {activeCampaign.name})
+              Équipes, historique des remises en jeu &amp; configuration Firebase
+              {activeCampaign ? ` (${activeCampaign.name})` : ''}
             </span>
           </span>
           <ChevronDown className="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180" />
@@ -410,10 +413,16 @@ export const ChallengesHub: React.FC<ChallengesHubProps> = ({
         <div className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
             <span>
-              Gestion des membres du challenge actif :{' '}
-              <strong className="text-slate-800 dark:text-slate-200">
-                {activeCampaign.name}
-              </strong>
+              {activeCampaign ? (
+                <>
+                  Gestion des membres du challenge actif :{' '}
+                  <strong className="text-slate-800 dark:text-slate-200">
+                    {activeCampaign.name}
+                  </strong>
+                </>
+              ) : (
+                'Paramètres Firebase'
+              )}
             </span>
             <button
               type="button"
@@ -425,64 +434,68 @@ export const ChallengesHub: React.FC<ChallengesHubProps> = ({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {(['teamA', 'teamB'] as const).map((teamKey) => (
-              <TeamMiniCard
-                key={teamKey}
-                title={teamKey === 'teamA' ? 'Votre camp' : 'Camp adverse'}
-                team={activeCampaign[teamKey]}
-                readOnly={Boolean(activeCampaign.isOnline)}
-                onAdd={(name) => onAddTeamMember(teamKey, name)}
-                onRemove={(name) => onRemoveTeamMember(teamKey, name)}
-              />
-            ))}
-          </div>
+          {activeCampaign && (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {(['teamA', 'teamB'] as const).map((teamKey) => (
+                  <TeamMiniCard
+                    key={teamKey}
+                    title={teamKey === 'teamA' ? 'Votre camp' : 'Camp adverse'}
+                    team={activeCampaign[teamKey]}
+                    readOnly={Boolean(activeCampaign.isOnline)}
+                    onAdd={(name) => onAddTeamMember(teamKey, name)}
+                    onRemove={(name) => onRemoveTeamMember(teamKey, name)}
+                  />
+                ))}
+              </div>
 
-          {activeCampaign.challenges.length > 0 && (
-            <div className="space-y-2">
-              <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Demandes de remise en jeu ({activeCampaign.challenges.length})
-              </div>
-              <div className="divide-y divide-slate-200 dark:divide-slate-800 rounded-lg border border-slate-200 dark:border-slate-800 px-3">
-                {activeCampaign.challenges.map((ch: CountryChallenge) => {
-                  const cInfo = COUNTRIES_BY_ID[ch.countryId];
-                  const reqTeam =
-                    ch.requesterTeam === 'teamA'
-                      ? activeCampaign.teamA
-                      : activeCampaign.teamB;
-                  return (
-                    <div
-                      key={ch.id}
-                      className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
-                    >
-                      <div className="flex items-center gap-2 text-slate-800 dark:text-slate-200">
-                        {cInfo && (
-                          <CountryFlagBadge
-                            countryId={cInfo.id}
-                            className="w-4 h-3 shrink-0"
-                          />
-                        )}
-                        <span>
-                          {cInfo?.nameFr ?? ch.countryId} · demandé par{' '}
-                          <strong style={{ color: reqTeam.colorHex }}>
-                            {reqTeam.name}
-                          </strong>
-                        </span>
-                      </div>
-                      <span
-                        className={`font-semibold ${
-                          ch.status === 'accepted'
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-rose-600 dark:text-rose-400'
-                        }`}
-                      >
-                        {ch.status === 'accepted' ? 'Remis en jeu' : 'Refusé'}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+              {activeCampaign.challenges.length > 0 && (
+                <div className="space-y-2">
+                  <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Demandes de remise en jeu ({activeCampaign.challenges.length})
+                  </div>
+                  <div className="divide-y divide-slate-200 dark:divide-slate-800 rounded-lg border border-slate-200 dark:border-slate-800 px-3">
+                    {activeCampaign.challenges.map((ch: CountryChallenge) => {
+                      const cInfo = COUNTRIES_BY_ID[ch.countryId];
+                      const reqTeam =
+                        ch.requesterTeam === 'teamA'
+                          ? activeCampaign.teamA
+                          : activeCampaign.teamB;
+                      return (
+                        <div
+                          key={ch.id}
+                          className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                        >
+                          <div className="flex items-center gap-2 text-slate-800 dark:text-slate-200">
+                            {cInfo && (
+                              <CountryFlagBadge
+                                countryId={cInfo.id}
+                                className="w-4 h-3 shrink-0"
+                              />
+                            )}
+                            <span>
+                              {cInfo?.nameFr ?? ch.countryId} · demandé par{' '}
+                              <strong style={{ color: reqTeam.colorHex }}>
+                                {reqTeam.name}
+                              </strong>
+                            </span>
+                          </div>
+                          <span
+                            className={`font-semibold ${
+                              ch.status === 'accepted'
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-rose-600 dark:text-rose-400'
+                            }`}
+                          >
+                            {ch.status === 'accepted' ? 'Remis en jeu' : 'Refusé'}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </div>
       </details>
