@@ -90,10 +90,12 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-xl font-bold text-slate-900 dark:text-white">
-              Nouveau Challenge (1 Carte = 1 Adversaire)
+              Créer un challenge
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Ajoutez un nouvel adversaire pour mener plusieurs conquêtes en parallèle.
+              {isSignedIn
+                ? 'En mode en ligne, un code d’invitation à 6 caractères est généré automatiquement.'
+                : 'Créez un duel contre un ami ou contre le Bot.'}
             </p>
           </div>
           <button

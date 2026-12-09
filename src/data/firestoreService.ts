@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteDoc,
   deleteField,
   doc,
   getDoc,
@@ -499,5 +500,70 @@ export async function submitLiveChessMove(
     await updateDoc(doc(db, 'matches', matchId), updatePayload);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteOrLeaveOnlineCampaign(
+  camp: CampaignMap,
+  currentUid: string
+): Promise<'deleted' | 'left'> {
+  const path = `campaigns/${camp.id}`;
+  const ref = doc(db, 'campaigns', camp.id);
+
+  if (camp.ownerUid === currentUid) {
+    try {
+      await deleteDoc(ref);
+      return 'deleted';
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
+  }
+
+  const remainingMembers = (camp.memberUids ?? []).filter(
+    (u) => u !== currentUid
+  );
+  const updatePayload: Record<string, unknown> = {
+    memberUids: remainingMembers,
+    updatedAt: new Date().toISOString(),
+  };
+
+  if (camp.teamB.uid === currentUid) {
+    updatePayload['teamB.uid'] = null;
+    updatePayload['teamB.name'] = 'Adversaire';
+    updatePayload['teamB.members'] = ['Adversaire'];
+  }
+
+  try {
+    await updateDoc(ref, updatePayload);
+    return 'left';
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function cancelActiveLiveMatch(
+  campaignId: string,
+  countryId: string,
+  matchId: string
+): Promise<void> {
+  const campaignPath = `campaigns/${campaignId}`;
+  try {
+    await updateDoc(doc(db, 'campaigns', campaignId), {
+      [`activeMatchIds.${countryId}`]: deleteField(),
+      updatedAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, campaignPath);
+  }
+
+  try {
+    await updateDoc(doc(db, 'matches', matchId), {
+      status: 'finished',
+      outcome: 'draw',
+      reason: 'Partie annulée',
+      updatedAt: new Date().toISOString(),
+    });
+  } catch {
+    // Non-critical if match was already finished or inaccessible
   }
 }
