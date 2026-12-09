@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { Wifi, X } from 'lucide-react';
+import { LogIn, Wifi, X } from 'lucide-react';
 import { BotDifficulty, CampaignMap, TeamConfig } from '../types/game';
 import { TEAM_COLOR_PRESETS, createCampaignMap } from '../data/campaigns';
 
 interface CampaignModalProps {
   defaultPlayerPseudo: string;
   isSignedIn: boolean;
+  authBusy?: boolean;
+  onGoogleSignIn?: () => void;
   onCreate: (campaign: CampaignMap, publishOnline: boolean) => Promise<void> | void;
   onOpenFirebaseGuide?: () => void;
   onClose: () => void;
@@ -14,6 +16,8 @@ interface CampaignModalProps {
 export const CampaignModal: React.FC<CampaignModalProps> = ({
   defaultPlayerPseudo,
   isSignedIn,
+  authBusy = false,
+  onGoogleSignIn,
   onCreate,
   onOpenFirebaseGuide,
   onClose,
@@ -56,10 +60,12 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
       teamB,
     });
 
+    const shouldPublishOnline = publishOnline && isSignedIn && !teamBIsBot;
+
     setSubmitting(true);
     setErrorMsg(null);
     try {
-      await onCreate(newCamp, publishOnline && isSignedIn);
+      await onCreate(newCamp, shouldPublishOnline);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : String(err));
       setSubmitting(false);
@@ -67,7 +73,12 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-start sm:items-center justify-center p-4 overflow-y-auto">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !submitting) onClose();
+      }}
+      className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-start sm:items-center justify-center p-4 overflow-y-auto"
+    >
       <form
         onSubmit={handleSubmit}
         className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-2xl space-y-4 my-2 sm:my-auto"
@@ -80,7 +91,7 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {isSignedIn
                 ? 'Un code à 6 caractères sera généré pour inviter votre adversaire.'
-                : 'Créez un duel contre un ami ou contre le Bot.'}
+                : 'Connectez-vous avec Google pour obtenir un code en ligne, ou jouez en local.'}
             </p>
           </div>
           <button
@@ -93,8 +104,26 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
           </button>
         </div>
 
+        {/* Connection prompt if not signed in */}
+        {!isSignedIn && !teamBIsBot && onGoogleSignIn && (
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 flex items-center justify-between gap-3">
+            <span className="text-xs text-amber-900 dark:text-amber-100">
+              Pour générer un code d’invitation en ligne, connectez votre compte Google :
+            </span>
+            <button
+              type="button"
+              disabled={authBusy}
+              onClick={onGoogleSignIn}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 text-xs font-semibold hover:opacity-90 disabled:opacity-50 shrink-0"
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              <span>{authBusy ? 'Connexion...' : 'Connexion'}</span>
+            </button>
+          </div>
+        )}
+
         {/* Online vs Local Toggle */}
-        {isSignedIn && (
+        {isSignedIn && !teamBIsBot && (
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-3 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-xs">
               <Wifi
@@ -143,7 +172,10 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
             <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-md border border-slate-200 dark:border-slate-700">
               <button
                 type="button"
-                onClick={() => setTeamBIsBot(false)}
+                onClick={() => {
+                  setTeamBIsBot(false);
+                  if (isSignedIn) setPublishOnline(true);
+                }}
                 className={`px-2.5 py-1 text-xs rounded-sm ${
                   !teamBIsBot
                     ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-semibold shadow-xs'
@@ -154,7 +186,10 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setTeamBIsBot(true)}
+                onClick={() => {
+                  setTeamBIsBot(true);
+                  setPublishOnline(false);
+                }}
                 className={`px-2.5 py-1 text-xs rounded-sm ${
                   teamBIsBot
                     ? 'bg-amber-500 text-slate-950 font-semibold'

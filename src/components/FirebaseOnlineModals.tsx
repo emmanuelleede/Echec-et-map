@@ -238,7 +238,7 @@ export const FirestoreGuideModal: React.FC<FirestoreGuideModalProps> = ({
             </div>
             <div>
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                Configuration Firebase · Projet echec-et-map
+                Configuration Firebase · Projet echec-et-map-2
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Liens directs vers les menus de votre console Firebase (même sur mobile).
@@ -269,12 +269,12 @@ export const FirestoreGuideModal: React.FC<FirestoreGuideModalProps> = ({
               est bien ajouté.
             </p>
             <a
-              href="https://console.firebase.google.com/project/echec-et-map/authentication"
+              href="https://console.firebase.google.com/project/echec-et-map-2/authentication"
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center gap-1.5 text-amber-600 dark:text-amber-400 font-semibold hover:underline"
             >
-              <span>Ouvrir Authentication sur echec-et-map</span>
+              <span>Ouvrir Authentication sur echec-et-map-2</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
           </div>
@@ -290,12 +290,12 @@ export const FirestoreGuideModal: React.FC<FirestoreGuideModalProps> = ({
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <a
-                href="https://console.firebase.google.com/project/echec-et-map/firestore"
+                href="https://console.firebase.google.com/project/echec-et-map-2/firestore"
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1.5 text-amber-600 dark:text-amber-400 font-semibold hover:underline"
               >
-                <span>Ouvrir Firestore sur echec-et-map</span>
+                <span>Ouvrir Firestore sur echec-et-map-2</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
               <button
