@@ -42,7 +42,7 @@ async function assertFirestoreReadyForOnline(): Promise<void> {
   const status = await checkFirestoreDatabaseStatus();
   if (status === 'missing_database') {
     throw new Error(
-      'La base Firestore n’est pas encore créée dans votre projet Firebase (echec-et-map). Ouvrez « Config Firebase » puis cliquez sur « Créer une base de données » dans Firestore.'
+      'La base Firestore n’est pas encore créée dans votre projet Firebase (echec-et-map-2). Ouvrez « Config Firebase » puis cliquez sur « Créer une base de données » dans Firestore.'
     );
   }
   if (status === 'offline') {
