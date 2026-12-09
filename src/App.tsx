@@ -434,6 +434,10 @@ export function App() {
           firebaseUser.uid,
           playerPseudo
         );
+        setOnlineCampaigns((prev) => [
+          published,
+          ...prev.filter((c) => c.id !== published.id),
+        ]);
         setActiveCampaignId(published.id);
         setShowNewCampaignModal(false);
         if (activeTab !== 'teams') {
@@ -469,6 +473,10 @@ export function App() {
         playerPseudo
       );
       setLocalCampaigns((prev) => prev.filter((c) => c.id !== camp.id));
+      setOnlineCampaigns((prev) => [
+        published,
+        ...prev.filter((c) => c.id !== published.id),
+      ]);
       setActiveCampaignId(published.id);
       setNoticeBanner(
         `Challenge publié sur Firebase ! Code à partager : ${published.joinCode}`
@@ -488,6 +496,10 @@ export function App() {
         firebaseUser.uid,
         playerPseudo || firebaseUser.displayName || 'Adversaire'
       );
+      setOnlineCampaigns((prev) => [
+        joined,
+        ...prev.filter((c) => c.id !== joined.id),
+      ]);
       setActiveCampaignId(joined.id);
       setActiveTab('map');
       setNoticeBanner(`Vous avez rejoint le challenge « ${joined.name} » !`);
