@@ -28,13 +28,30 @@ import {
 } from '../types/game';
 import { COUNTRIES_BY_ID } from './countries';
 import {
+  checkFirestoreDatabaseStatus,
   db,
   ensureFirestoreOnline,
   handleFirestoreError,
   OperationType,
+  withTimeout,
 } from '../firebase';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+async function assertFirestoreReadyForOnline(): Promise<void> {
+  const status = await checkFirestoreDatabaseStatus();
+  if (status === 'missing_database') {
+    throw new Error(
+      'La base Firestore n’est pas encore créée dans votre projet Firebase (echec-et-map). Ouvrez « Config Firebase » puis cliquez sur « Créer une base de données » dans Firestore.'
+    );
+  }
+  if (status === 'offline') {
+    throw new Error(
+      'Impossible de joindre le serveur Firestore pour le moment. Vérifiez votre connexion Internet.'
+    );
+  }
+  await ensureFirestoreOnline();
+}
 
 export function generateJoinCode(): string {
   let out = '';
@@ -107,8 +124,14 @@ export async function publishCampaignOnline(
     },
   };
 
+  await assertFirestoreReadyForOnline();
+
   try {
-    await setDoc(doc(db, 'campaigns', campaign.id), onlineCampaign);
+    await withTimeout(
+      setDoc(doc(db, 'campaigns', campaign.id), onlineCampaign),
+      12000,
+      'Délai dépassé pour créer le challenge sur Firebase. Vérifiez les règles Firestore dans « Config Firebase ».'
+    );
     return onlineCampaign;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
@@ -132,21 +155,31 @@ export async function joinOnlineCampaignByCode(
     where('joinCode', '==', cleanCode),
     limit(1)
   );
+  await assertFirestoreReadyForOnline();
+
   try {
-    await ensureFirestoreOnline();
-    snap = await getDocsFromServer(q);
+    snap = await withTimeout(
+      getDocsFromServer(q),
+      10000,
+      'Délai dépassé lors de la recherche du code sur Firebase.'
+    );
   } catch (serverError) {
     const msg =
       serverError instanceof Error ? serverError.message : String(serverError);
     if (
       msg.includes('Failed to get document') ||
       msg.includes('offline') ||
-      msg.includes('unavailable')
+      msg.includes('unavailable') ||
+      msg.includes('Délai dépassé')
     ) {
       try {
         await new Promise((resolve) => window.setTimeout(resolve, 350));
         await ensureFirestoreOnline();
-        snap = await getDocs(q);
+        snap = await withTimeout(
+          getDocs(q),
+          8000,
+          'Délai dépassé lors de la connexion au serveur Firestore.'
+        );
       } catch (fallbackError) {
         handleFirestoreError(fallbackError, OperationType.LIST, path);
       }
@@ -184,14 +217,18 @@ export async function joinOnlineCampaignByCode(
 
   const docPath = `campaigns/${camp.id}`;
   try {
-    await updateDoc(doc(db, 'campaigns', camp.id), {
-      memberUids: nextMembers,
-      'teamB.uid': uid,
-      'teamB.name':
-        camp.teamB.name === 'Adversaire' ? cleanPseudo : camp.teamB.name,
-      'teamB.members': nextTeamBMembers,
-      updatedAt: new Date().toISOString(),
-    });
+    await withTimeout(
+      updateDoc(doc(db, 'campaigns', camp.id), {
+        memberUids: nextMembers,
+        'teamB.uid': uid,
+        'teamB.name':
+          camp.teamB.name === 'Adversaire' ? cleanPseudo : camp.teamB.name,
+        'teamB.members': nextTeamBMembers,
+        updatedAt: new Date().toISOString(),
+      }),
+      12000,
+      'Délai dépassé pour rejoindre le challenge sur Firebase.'
+    );
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, docPath);
   }
@@ -510,9 +547,15 @@ export async function deleteOrLeaveOnlineCampaign(
   const path = `campaigns/${camp.id}`;
   const ref = doc(db, 'campaigns', camp.id);
 
+  await assertFirestoreReadyForOnline();
+
   if (camp.ownerUid === currentUid) {
     try {
-      await deleteDoc(ref);
+      await withTimeout(
+        deleteDoc(ref),
+        12000,
+        'Délai dépassé pour supprimer le challenge sur Firebase.'
+      );
       return 'deleted';
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, path);
@@ -534,7 +577,11 @@ export async function deleteOrLeaveOnlineCampaign(
   }
 
   try {
-    await updateDoc(ref, updatePayload);
+    await withTimeout(
+      updateDoc(ref, updatePayload),
+      12000,
+      'Délai dépassé pour quitter le challenge sur Firebase.'
+    );
     return 'left';
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);

@@ -177,7 +177,13 @@ export function App() {
 
   // Firebase Auth Readiness Gate + startup connection validation
   useEffect(() => {
-    void testFirestoreConnection();
+    void testFirestoreConnection().then((res) => {
+      if (!res.ok && res.issue === 'missing_database') {
+        setNoticeBanner(
+          'Pour jouer en ligne avec code : la base Firestore doit d’abord être créée dans votre console Firebase (echec-et-map). Ouvrez Challenges → Configuration Firebase.'
+        );
+      }
+    });
     const unsub = onAuthStateChanged(auth, (user) => {
       setFirebaseUser(user);
       setAuthReady(true);
@@ -1545,6 +1551,10 @@ export function App() {
           defaultPlayerPseudo={playerPseudo}
           isSignedIn={Boolean(firebaseUser)}
           onCreate={handleCreateCampaign}
+          onOpenFirebaseGuide={() => {
+            setShowNewCampaignModal(false);
+            setShowFirestoreGuideModal(true);
+          }}
           onClose={() => setShowNewCampaignModal(false)}
         />
       )}

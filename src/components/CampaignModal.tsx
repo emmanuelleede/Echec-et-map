@@ -7,6 +7,7 @@ interface CampaignModalProps {
   defaultPlayerPseudo: string;
   isSignedIn: boolean;
   onCreate: (campaign: CampaignMap, publishOnline: boolean) => Promise<void> | void;
+  onOpenFirebaseGuide?: () => void;
   onClose: () => void;
 }
 
@@ -14,18 +15,12 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
   defaultPlayerPseudo,
   isSignedIn,
   onCreate,
+  onOpenFirebaseGuide,
   onClose,
 }) => {
   const [opponentName, setOpponentName] = useState('');
-  const [challengeTitle, setChallengeTitle] = useState('');
-  const [teamAName, setTeamAName] = useState(defaultPlayerPseudo || '');
-  const [teamAColor, setTeamAColor] = useState(TEAM_COLOR_PRESETS[0]);
-  const [teamAMembers, setTeamAMembers] = useState(defaultPlayerPseudo || '');
-
-  const [teamBColor, setTeamBColor] = useState(TEAM_COLOR_PRESETS[1]);
-  const [teamBMembers, setTeamBMembers] = useState('');
   const [teamBIsBot, setTeamBIsBot] = useState(false);
-  const [teamBBotDifficulty, setTeamBBotDifficulty] = useState<BotDifficulty>('tactician');
+  const [botDifficulty, setBotDifficulty] = useState<BotDifficulty>('tactician');
   const [publishOnline, setPublishOnline] = useState(isSignedIn);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -34,39 +29,29 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
     e.preventDefault();
     if (submitting) return;
 
-    const parseMembers = (raw: string, fallback: string[]) => {
-      const list = raw
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
-      return list.length > 0 ? list : fallback;
-    };
-
-    const cleanA = teamAName.trim() || defaultPlayerPseudo || 'Moi';
-    const cleanB = opponentName.trim() || (teamBIsBot ? 'Bot Stratège' : 'Adversaire');
+    const cleanPlayer = defaultPlayerPseudo.trim() || 'Moi';
+    const cleanOpponent = opponentName.trim() || (teamBIsBot ? 'Bot Stratège' : 'Adversaire');
 
     const teamA: TeamConfig = {
-      name: cleanA,
-      colorHex: teamAColor.hex,
-      colorName: teamAColor.name,
-      members: parseMembers(teamAMembers, [cleanA]),
+      name: cleanPlayer,
+      colorHex: TEAM_COLOR_PRESETS[0].hex,
+      colorName: TEAM_COLOR_PRESETS[0].name,
+      members: [cleanPlayer],
       isBot: false,
       botDifficulty: 'tactician',
     };
 
     const teamB: TeamConfig = {
-      name: cleanB,
-      colorHex: teamBColor.hex,
-      colorName: teamBColor.name,
-      members: teamBIsBot
-        ? [`Bot (${teamBBotDifficulty})`]
-        : parseMembers(teamBMembers, [cleanB]),
+      name: cleanOpponent,
+      colorHex: TEAM_COLOR_PRESETS[1].hex,
+      colorName: TEAM_COLOR_PRESETS[1].name,
+      members: teamBIsBot ? [`Bot (${botDifficulty})`] : [cleanOpponent],
       isBot: teamBIsBot,
-      botDifficulty: teamBBotDifficulty,
+      botDifficulty,
     };
 
     const newCamp = createCampaignMap({
-      name: challengeTitle.trim() || `${cleanA} vs ${cleanB}`,
+      name: `${cleanPlayer} vs ${cleanOpponent}`,
       teamA,
       teamB,
     });
@@ -82,10 +67,10 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-start sm:items-center justify-center p-4 overflow-y-auto">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-xl rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 shadow-2xl space-y-5 my-auto"
+        className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-2xl space-y-4 my-2 sm:my-auto"
       >
         <div className="flex items-center justify-between">
           <div>
@@ -94,7 +79,7 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {isSignedIn
-                ? 'En mode en ligne, un code d’invitation à 6 caractères est généré automatiquement.'
+                ? 'Un code à 6 caractères sera généré pour inviter votre adversaire.'
                 : 'Créez un duel contre un ami ou contre le Bot.'}
             </p>
           </div>
@@ -109,26 +94,20 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
         </div>
 
         {/* Online vs Local Toggle */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs">
-            <Wifi
-              className={`w-4 h-4 ${
-                publishOnline && isSignedIn
-                  ? 'text-emerald-600 dark:text-emerald-400'
-                  : 'text-slate-400'
-              }`}
-            />
-            <div>
-              <div className="font-semibold text-slate-800 dark:text-slate-200">
-                {isSignedIn
-                  ? publishOnline
-                    ? 'En ligne sur Firebase (code d’invitation)'
-                    : 'Local uniquement (même appareil)'
-                  : 'Mode local (connectez Google pour jouer à distance)'}
-              </div>
+        {isSignedIn && (
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-3 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs">
+              <Wifi
+                className={`w-4 h-4 ${
+                  publishOnline
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-slate-400'
+                }`}
+              />
+              <span className="font-semibold text-slate-800 dark:text-slate-200">
+                {publishOnline ? 'En ligne (génère un code)' : 'Local (même appareil)'}
+              </span>
             </div>
-          </div>
-          {isSignedIn && (
             <div className="flex items-center gap-1 bg-white dark:bg-slate-900 p-0.5 rounded-lg border border-slate-200 dark:border-slate-800 text-xs">
               <button
                 type="button"
@@ -153,179 +132,97 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
                 Local
               </button>
             </div>
+          </div>
+        )}
+
+        <div className="space-y-3 pt-1">
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+              Type d’adversaire
+            </label>
+            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-md border border-slate-200 dark:border-slate-700">
+              <button
+                type="button"
+                onClick={() => setTeamBIsBot(false)}
+                className={`px-2.5 py-1 text-xs rounded-sm ${
+                  !teamBIsBot
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-semibold shadow-xs'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                Humain (Ami)
+              </button>
+              <button
+                type="button"
+                onClick={() => setTeamBIsBot(true)}
+                className={`px-2.5 py-1 text-xs rounded-sm ${
+                  teamBIsBot
+                    ? 'bg-amber-500 text-slate-950 font-semibold'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                Bot IA
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              {teamBIsBot ? 'Nom du Bot (optionnel)' : 'Nom ou pseudo de l’adversaire (optionnel)'}
+            </label>
+            <input
+              type="text"
+              value={opponentName}
+              onChange={(e) => setOpponentName(e.target.value)}
+              placeholder={teamBIsBot ? 'Ex. : Bot Maître' : 'Ex. : Lucas, Camille...'}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-amber-500"
+            />
+          </div>
+
+          {teamBIsBot && (
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Niveau du Bot
+              </label>
+              <select
+                value={botDifficulty}
+                onChange={(e) => setBotDifficulty(e.target.value as BotDifficulty)}
+                className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-amber-500"
+              >
+                <option value="novice">Novice</option>
+                <option value="tactician">Tacticien</option>
+                <option value="master">Maître</option>
+              </select>
+            </div>
           )}
         </div>
 
-        <div>
-          <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-            Nom du challenge (optionnel)
-          </label>
-          <input
-            type="text"
-            value={challengeTitle}
-            onChange={(e) => setChallengeTitle(e.target.value)}
-            placeholder={
-              opponentName.trim()
-                ? `${teamAName || defaultPlayerPseudo} vs ${opponentName}`
-                : 'Ex. : Revanche contre Lucas'
-            }
-            className="w-full px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-amber-500"
-          />
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-4 space-y-3">
-            <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-              Votre camp
-            </div>
-            <input
-              type="text"
-              required
-              value={teamAName}
-              onChange={(e) => setTeamAName(e.target.value)}
-              placeholder="Votre pseudo ou nom d’équipe"
-              className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-amber-500"
-            />
-            <div>
-              <span className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
-                Coéquipiers (séparés par virgule)
-              </span>
-              <input
-                type="text"
-                value={teamAMembers}
-                onChange={(e) => setTeamAMembers(e.target.value)}
-                placeholder="Ex. : Vous, Coéquipier"
-                className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-amber-500"
-              />
-            </div>
-            <div>
-              <span className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1.5">
-                Couleur
-              </span>
-              <div className="flex flex-wrap gap-2">
-                {TEAM_COLOR_PRESETS.map((c) => (
-                  <button
-                    key={c.hex}
-                    type="button"
-                    onClick={() => setTeamAColor(c)}
-                    className={`w-6 h-6 rounded-full border-2 transition-transform ${
-                      teamAColor.hex === c.hex
-                        ? 'border-slate-900 dark:border-white scale-110'
-                        : 'border-transparent opacity-70 hover:opacity-100'
-                    }`}
-                    style={{ backgroundColor: c.hex }}
-                    title={c.name}
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-4 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                Adversaire
-              </span>
-              <div className="flex items-center gap-1 bg-white dark:bg-slate-900 p-0.5 rounded-md border border-slate-200 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setTeamBIsBot(false)}
-                  className={`px-2 py-0.5 text-[11px] rounded-sm ${
-                    !teamBIsBot
-                      ? 'bg-slate-800 text-white dark:bg-slate-700'
-                      : 'text-slate-500 dark:text-slate-400'
-                  }`}
-                >
-                  Humain
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTeamBIsBot(true)}
-                  className={`px-2 py-0.5 text-[11px] rounded-sm ${
-                    teamBIsBot
-                      ? 'bg-amber-500 text-slate-950 font-semibold'
-                      : 'text-slate-500 dark:text-slate-400'
-                  }`}
-                >
-                  Bot IA
-                </button>
-              </div>
-            </div>
-
-            <input
-              type="text"
-              required={!publishOnline || teamBIsBot}
-              value={opponentName}
-              onChange={(e) => setOpponentName(e.target.value)}
-              placeholder={
-                teamBIsBot
-                  ? 'Ex. : Bot Maître'
-                  : publishOnline
-                  ? 'Pseudo (ou laissé libre jusqu’à connexion)'
-                  : 'Pseudo de l’adversaire'
-              }
-              className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-amber-500"
-            />
-
-            {teamBIsBot ? (
-              <div>
-                <span className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
-                  Niveau du Bot
-                </span>
-                <select
-                  value={teamBBotDifficulty}
-                  onChange={(e) =>
-                    setTeamBBotDifficulty(e.target.value as BotDifficulty)
-                  }
-                  className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-800 dark:text-slate-200"
-                >
-                  <option value="novice">Novice</option>
-                  <option value="tactician">Tacticien</option>
-                  <option value="master">Maître</option>
-                </select>
-              </div>
-            ) : (
-              <div>
-                <span className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
-                  Coéquipiers adverses (optionnel)
-                </span>
-                <input
-                  type="text"
-                  value={teamBMembers}
-                  onChange={(e) => setTeamBMembers(e.target.value)}
-                  placeholder="Séparés par virgule"
-                  className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-amber-500"
-                />
-              </div>
-            )}
-
-            <div>
-              <span className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1.5">
-                Couleur
-              </span>
-              <div className="flex flex-wrap gap-2">
-                {TEAM_COLOR_PRESETS.map((c) => (
-                  <button
-                    key={c.hex}
-                    type="button"
-                    onClick={() => setTeamBColor(c)}
-                    className={`w-6 h-6 rounded-full border-2 transition-transform ${
-                      teamBColor.hex === c.hex
-                        ? 'border-slate-900 dark:border-white scale-110'
-                        : 'border-transparent opacity-70 hover:opacity-100'
-                    }`}
-                    style={{ backgroundColor: c.hex }}
-                    title={c.name}
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-
         {errorMsg && (
-          <div className="rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/60 px-3 py-2 text-xs text-rose-700 dark:text-rose-200">
-            {errorMsg}
+          <div className="rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/60 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-200 space-y-2 break-words">
+            <p>{errorMsg}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              {onOpenFirebaseGuide && (
+                <button
+                  type="button"
+                  onClick={onOpenFirebaseGuide}
+                  className="px-2.5 py-1 rounded-md bg-rose-600 text-white font-semibold hover:bg-rose-500"
+                >
+                  Ouvrir Config Firebase
+                </button>
+              )}
+              {publishOnline && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPublishOnline(false);
+                    setErrorMsg(null);
+                  }}
+                  className="px-2.5 py-1 rounded-md border border-rose-300 dark:border-rose-700 bg-white dark:bg-slate-900 text-rose-800 dark:text-rose-200 font-medium"
+                >
+                  Passer en mode Local
+                </button>
+              )}
+            </div>
           </div>
         )}
 
@@ -333,14 +230,14 @@ export const CampaignModal: React.FC<CampaignModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-sm font-medium"
+            className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-sm font-medium"
           >
             Annuler
           </button>
           <button
             type="submit"
             disabled={submitting}
-            className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 text-sm font-semibold"
+            className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 text-sm font-semibold transition-colors shadow-sm"
           >
             {submitting ? 'Création...' : 'Créer le challenge'}
           </button>

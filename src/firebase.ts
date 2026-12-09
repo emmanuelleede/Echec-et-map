@@ -25,9 +25,56 @@ export const firebaseConfig = {
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = initializeFirestore(app, {
-  experimentalAutoDetectLongPolling: true,
+  experimentalForceLongPolling: true,
 });
 export const googleProvider = new GoogleAuthProvider();
+
+export type FirestoreDatabaseStatus = 'ready' | 'missing_database' | 'offline';
+
+export async function checkFirestoreDatabaseStatus(): Promise<FirestoreDatabaseStatus> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch(
+      `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/test/connection`,
+      { method: 'GET', signal: controller.signal }
+    );
+    if (res.status === 404) {
+      const bodyText = await res.text().catch(() => '');
+      if (bodyText.includes('does not exist')) {
+        return 'missing_database';
+      }
+      return 'ready';
+    }
+    return 'ready';
+  } catch {
+    return 'offline';
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+export function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  timeoutMessage: string
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      reject(new Error(timeoutMessage));
+    }, ms);
+    promise.then(
+      (val) => {
+        window.clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        window.clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
 
 export enum OperationType {
   CREATE = 'create',
@@ -83,17 +130,31 @@ export function handleFirestoreError(
 
 export async function testFirestoreConnection(): Promise<{
   ok: boolean;
-  issue?: 'offline' | 'permission' | 'unknown';
+  issue?: 'missing_database' | 'offline' | 'permission' | 'unknown';
 }> {
+  const dbStatus = await checkFirestoreDatabaseStatus();
+  if (dbStatus === 'missing_database') {
+    return { ok: false, issue: 'missing_database' };
+  }
+  if (dbStatus === 'offline') {
+    return { ok: false, issue: 'offline' };
+  }
   try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
+    await withTimeout(
+      getDocFromServer(doc(db, 'test', 'connection')),
+      5000,
+      'timeout'
+    );
     return { ok: true };
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
     if (msg.includes('the client is offline') || msg.includes('unavailable')) {
       return { ok: false, issue: 'offline' };
     }
-    if (msg.includes('permission-denied') || msg.includes('Missing or insufficient permissions')) {
+    if (
+      msg.includes('permission-denied') ||
+      msg.includes('Missing or insufficient permissions')
+    ) {
       return { ok: false, issue: 'permission' };
     }
     return { ok: false, issue: 'unknown' };
@@ -151,18 +212,23 @@ export function formatFirebaseHelpError(error: unknown): string {
     return 'Accès Firestore refusé par les règles de sécurité. Cliquez sur « Config Firebase » pour copier et publier les règles dans Firestore Database → Règles.';
   }
   if (
+    raw.includes('not-found') ||
+    raw.includes('database (default) does not exist') ||
+    raw.includes('La base Firestore')
+  ) {
+    return 'La base Firestore n’est pas encore créée dans votre projet Firebase (echec-et-map). Ouvrez « Config Firebase » puis cliquez sur « Créer une base de données » dans Firestore.';
+  }
+  if (
     raw.includes('Failed to get document') ||
     raw.includes('the client is offline') ||
     raw.includes('unavailable') ||
-    raw.includes('network')
+    raw.includes('network') ||
+    raw.includes('Délai dépassé') ||
+    raw.includes('Impossible de joindre')
   ) {
-    return 'Impossible de joindre le serveur Firestore pour le moment. Vérifiez votre connexion Internet (ou réessayez dans quelques secondes).';
-  }
-  if (
-    raw.includes('not-found') ||
-    raw.includes('database (default) does not exist')
-  ) {
-    return 'Firestore Database ne répond pas sur echec-et-map. Vérifiez dans votre console Firebase que la base Firestore (par défaut) est bien créée et publiée.';
+    return raw.includes('Délai dépassé') || raw.includes('Impossible de joindre')
+      ? raw
+      : 'Impossible de joindre le serveur Firestore pour le moment. Vérifiez votre connexion Internet (ou réessayez dans quelques secondes).';
   }
   if (
     raw.startsWith('Aucun challenge') ||
