@@ -91,6 +91,10 @@ import {
   FirestoreGuideModal,
   JoinChallengeModal,
 } from './components/FirebaseOnlineModals';
+import {
+  OfflineIndicator,
+  PWAInstallButton,
+} from './components/PWAInstallControls';
 
 type NavTab = 'map' | 'countries' | 'training' | 'teams';
 
@@ -736,8 +740,9 @@ export function App() {
             })}
           </nav>
 
-          {/* Zone 3: 1 primary action */}
-          <div className="flex items-center shrink-0">
+          {/* Zone 3: Primary action + PWA install prompt */}
+          <div className="flex items-center gap-2 shrink-0">
+            <PWAInstallButton />
             <button
               type="button"
               onClick={() => setShowNewCampaignModal(true)}
@@ -1560,6 +1565,8 @@ export function App() {
           onClose={() => setChallengeCountryId(null)}
         />
       )}
+
+      <OfflineIndicator />
     </div>
   );
 }
