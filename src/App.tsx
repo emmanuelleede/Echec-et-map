@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import {
   Check,
@@ -89,6 +89,7 @@ import {
   PWAInstallButton,
 } from './components/PWAInstallControls';
 import { ChallengesHub } from './components/ChallengesHub';
+import { useChallengeNotifications } from './hooks/useChallengeNotifications';
 
 type NavTab = 'map' | 'countries' | 'training' | 'teams';
 
@@ -130,6 +131,17 @@ export function App() {
   const [pseudoDraft, setPseudoDraft] = useState(playerPseudo);
   const [confirmDeleteCampaignId, setConfirmDeleteCampaignId] = useState<string | null>(null);
   const [deletingCampaignId, setDeletingCampaignId] = useState<string | null>(null);
+
+  const {
+    isSupported: notifSupported,
+    permission: notifPermission,
+    isActive: notifActive,
+    toggleEnabled: toggleNotifications,
+    notify: sendChallengeNotification,
+  } = useChallengeNotifications();
+
+  const notifBaselineReadyRef = useRef(false);
+  const seenNotifKeysRef = useRef<Set<string>>(new Set());
 
   // Bot training preferences (independent of any campaign map)
   const [trainingDifficulty, setTrainingDifficulty] = useState<BotDifficulty>('tactician');
@@ -183,6 +195,8 @@ export function App() {
   useEffect(() => {
     if (!authReady || !firebaseUser?.uid) {
       setOnlineCampaigns([]);
+      notifBaselineReadyRef.current = false;
+      seenNotifKeysRef.current.clear();
       return;
     }
     const unsub = subscribeUserOnlineCampaigns(
@@ -196,6 +210,78 @@ export function App() {
     );
     return () => unsub();
   }, [authReady, firebaseUser?.uid]);
+
+  // Trigger browser/PWA notifications when new online challenge events arrive
+  useEffect(() => {
+    if (!firebaseUser?.uid || onlineCampaigns.length === 0) return;
+
+    const currentKeys: Array<{
+      key: string;
+      title: string;
+      body: string;
+      shouldAlert: boolean;
+    }> = [];
+
+    for (const camp of onlineCampaigns) {
+      if (camp.teamB.uid && camp.teamB.uid !== firebaseUser.uid) {
+        currentKeys.push({
+          key: `join:${camp.id}:${camp.teamB.uid}`,
+          title: 'Adversaire prêt !',
+          body: `${camp.teamB.name} a rejoint votre challenge « ${camp.name} ».`,
+          shouldAlert: camp.ownerUid === firebaseUser.uid,
+        });
+      }
+
+      if (camp.pendingRemises) {
+        for (const remise of Object.values(camp.pendingRemises)) {
+          const occConfig =
+            remise.occupantTeam === 'teamA' ? camp.teamA : camp.teamB;
+          const countryName =
+            COUNTRIES_BY_ID[remise.countryId]?.nameFr ?? remise.countryId;
+          currentKeys.push({
+            key: `remise:${camp.id}:${remise.id}`,
+            title: 'Nouveau défi de remise en jeu',
+            body: `${remise.requesterName} demande la remise en jeu de ${countryName} (${camp.name}).`,
+            shouldAlert: occConfig.uid === firebaseUser.uid,
+          });
+        }
+      }
+
+      if (camp.activeMatchIds) {
+        for (const [countryId, matchId] of Object.entries(camp.activeMatchIds)) {
+          const countryName = COUNTRIES_BY_ID[countryId]?.nameFr ?? countryId;
+          currentKeys.push({
+            key: `match:${camp.id}:${matchId}`,
+            title: 'Partie d’échecs lancée !',
+            body: `Un match en direct attend sur ${countryName} (${camp.name}).`,
+            shouldAlert: activeMatch?.liveMatchId !== matchId,
+          });
+        }
+      }
+    }
+
+    if (!notifBaselineReadyRef.current) {
+      for (const item of currentKeys) {
+        seenNotifKeysRef.current.add(item.key);
+      }
+      notifBaselineReadyRef.current = true;
+      return;
+    }
+
+    for (const item of currentKeys) {
+      if (!seenNotifKeysRef.current.has(item.key)) {
+        seenNotifKeysRef.current.add(item.key);
+        if (item.shouldAlert) {
+          void sendChallengeNotification(item.title, item.body, item.key);
+        }
+      }
+    }
+  }, [
+    onlineCampaigns,
+    firebaseUser?.uid,
+    activeMatch?.liveMatchId,
+    sendChallengeNotification,
+  ]);
 
   // Merge online Firebase campaigns + local offline campaigns cleanly
   const campaigns = useMemo(() => {
@@ -225,16 +311,57 @@ export function App() {
     return { teamACount, teamBCount, contestedCount, totalMatches };
   }, [activeCampaign]);
 
-  const incomingRemisesForCurrentUser = useMemo(() => {
-    if (!activeCampaign?.pendingRemises || !firebaseUser?.uid) return [];
-    return Object.values(activeCampaign.pendingRemises).filter((remise) => {
-      const occConfig =
-        remise.occupantTeam === 'teamA'
-          ? activeCampaign.teamA
-          : activeCampaign.teamB;
-      return occConfig.uid === firebaseUser.uid;
-    });
-  }, [activeCampaign, firebaseUser?.uid]);
+  const pendingActions = useMemo(() => {
+    if (!firebaseUser?.uid) return [];
+    const actions: Array<
+      | {
+          type: 'remise';
+          key: string;
+          campaign: CampaignMap;
+          countryId: string;
+          requesterName: string;
+        }
+      | {
+          type: 'live_match';
+          key: string;
+          campaign: CampaignMap;
+          countryId: string;
+          matchId: string;
+        }
+    > = [];
+
+    for (const camp of onlineCampaigns) {
+      if (camp.pendingRemises) {
+        for (const remise of Object.values(camp.pendingRemises)) {
+          const occConfig =
+            remise.occupantTeam === 'teamA' ? camp.teamA : camp.teamB;
+          if (occConfig.uid === firebaseUser.uid) {
+            actions.push({
+              type: 'remise',
+              key: `remise-${camp.id}-${remise.id}`,
+              campaign: camp,
+              countryId: remise.countryId,
+              requesterName: remise.requesterName,
+            });
+          }
+        }
+      }
+
+      if (camp.activeMatchIds) {
+        for (const [countryId, matchId] of Object.entries(camp.activeMatchIds)) {
+          actions.push({
+            type: 'live_match',
+            key: `match-${camp.id}-${matchId}`,
+            campaign: camp,
+            countryId,
+            matchId,
+          });
+        }
+      }
+    }
+
+    return actions;
+  }, [onlineCampaigns, firebaseUser?.uid]);
 
   const selectedCountry = COUNTRIES_BY_ID[selectedCountryId] ?? COUNTRIES_LIST[0];
   const selectedCountryState = activeCampaign?.countries[selectedCountry.id];
@@ -496,14 +623,21 @@ export function App() {
     setSetupMatchCountryId(null);
   };
 
-  const handleJoinActiveLiveMatch = async (countryId: string) => {
-    if (!activeCampaign?.activeMatchIds?.[countryId]) return;
-    const matchId = activeCampaign.activeMatchIds[countryId];
+  const handleJoinActiveLiveMatch = async (
+    countryId: string,
+    campaignOverride?: CampaignMap
+  ) => {
+    const targetCamp = campaignOverride ?? activeCampaign;
+    if (!targetCamp?.activeMatchIds?.[countryId]) return;
+    const matchId = targetCamp.activeMatchIds[countryId];
     try {
       const live = await fetchLiveMatch(matchId);
       if (!live) {
         setNoticeBanner('Cette partie en direct est déjà terminée.');
         return;
+      }
+      if (campaignOverride) {
+        setActiveCampaignId(campaignOverride.id);
       }
       const myUid = firebaseUser?.uid;
       let localControlledColor: 'w' | 'b' | 'both' = 'both';
@@ -516,14 +650,14 @@ export function App() {
       }
       setActiveMatch({
         mode: 'campaign',
-        campaignId: activeCampaign.id,
+        campaignId: targetCamp.id,
         countryId,
         whiteTeam: live.whiteTeam,
         blackTeam: live.blackTeam,
         playerWhiteName: live.whiteName,
         playerBlackName: live.blackName,
         botSide: null,
-        botDifficulty: activeCampaign.teamB.botDifficulty,
+        botDifficulty: targetCamp.teamB.botDifficulty,
         liveMatchId: live.id,
         localControlledColor,
       });
@@ -853,32 +987,65 @@ export function App() {
           </div>
         )}
 
-        {/* Incoming Remote Remise en Jeu Alert */}
-        {!activeMatch && incomingRemisesForCurrentUser.length > 0 && (
-          <div className="rounded-xl border border-amber-400 bg-amber-50 dark:bg-amber-950/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 text-xs text-amber-950 dark:text-amber-100">
-              <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-              <span>
-                <strong>
-                  {incomingRemisesForCurrentUser[0].requesterName}
-                </strong>{' '}
-                demande la remise en jeu de{' '}
-                <strong>
-                  {COUNTRIES_BY_ID[incomingRemisesForCurrentUser[0].countryId]
-                    ?.nameFr ?? incomingRemisesForCurrentUser[0].countryId}
-                </strong>
-                .
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() =>
-                setChallengeCountryId(incomingRemisesForCurrentUser[0].countryId)
+        {/* Pending Challenges / Matches Alert (persisted on launch even if app was closed) */}
+        {!activeMatch && pendingActions.length > 0 && (
+          <div className="space-y-2">
+            {pendingActions.map((act) => {
+              const countryName =
+                COUNTRIES_BY_ID[act.countryId]?.nameFr ?? act.countryId;
+              if (act.type === 'remise') {
+                return (
+                  <div
+                    key={act.key}
+                    className="rounded-xl border border-amber-400 bg-amber-50 dark:bg-amber-950/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-2.5 text-xs text-amber-950 dark:text-amber-100">
+                      <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                      <span>
+                        <strong>{act.requesterName}</strong> demande la remise
+                        en jeu de <strong>{countryName}</strong> (
+                        {act.campaign.name}).
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveCampaignId(act.campaign.id);
+                        setSelectedCountryId(act.countryId);
+                        setChallengeCountryId(act.countryId);
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold"
+                    >
+                      Répondre au défi
+                    </button>
+                  </div>
+                );
               }
-              className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold"
-            >
-              Répondre au défi
-            </button>
+
+              return (
+                <div
+                  key={act.key}
+                  className="rounded-xl border border-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-2.5 text-xs text-emerald-950 dark:text-emerald-100">
+                    <Wifi className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <span>
+                      Une partie d’échecs en direct est ouverte sur{' '}
+                      <strong>{countryName}</strong> ({act.campaign.name}).
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleJoinActiveLiveMatch(act.countryId, act.campaign)
+                    }
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold"
+                  >
+                    Rejoindre la partie
+                  </button>
+                </div>
+              );
+            })}
           </div>
         )}
 
@@ -1330,6 +1497,19 @@ export function App() {
                 onAddTeamMember={handleAddTeamMember}
                 onRemoveTeamMember={handleRemoveTeamMember}
                 onOpenFirebaseGuide={() => setShowFirestoreGuideModal(true)}
+                notifSupported={notifSupported}
+                notifPermission={notifPermission}
+                notifActive={notifActive}
+                onToggleNotifications={() => {
+                  void toggleNotifications().then((nowEnabled) => {
+                    if (nowEnabled) {
+                      void sendChallengeNotification(
+                        'Notifications Échec et Map',
+                        'Vous serez averti dès qu’un adversaire rejoint ou lance une partie.'
+                      );
+                    }
+                  });
+                }}
               />
             )}
           </>

@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import {
+  Bell,
+  BellOff,
   Check,
   ChevronDown,
   Copy,
@@ -11,7 +13,6 @@ import {
   ShieldCheck,
   Trash2,
   Users,
-  Wifi,
 } from 'lucide-react';
 import { CampaignMap, CountryChallenge, TeamId } from '../types/game';
 import { COUNTRIES_BY_ID } from '../data/countries';
@@ -37,6 +38,10 @@ interface ChallengesHubProps {
   onAddTeamMember: (team: TeamId, name: string) => void;
   onRemoveTeamMember: (team: TeamId, name: string) => void;
   onOpenFirebaseGuide: () => void;
+  notifSupported: boolean;
+  notifPermission: 'unsupported' | NotificationPermission;
+  notifActive: boolean;
+  onToggleNotifications: () => void;
 }
 
 export const ChallengesHub: React.FC<ChallengesHubProps> = ({
@@ -59,6 +64,10 @@ export const ChallengesHub: React.FC<ChallengesHubProps> = ({
   onAddTeamMember,
   onRemoveTeamMember,
   onOpenFirebaseGuide,
+  notifSupported,
+  notifPermission,
+  notifActive,
+  onToggleNotifications,
 }) => {
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [joining, setJoining] = useState(false);
@@ -82,13 +91,43 @@ export const ChallengesHub: React.FC<ChallengesHubProps> = ({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
-          Challenges
-        </h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
-          Créez un challenge pour obtenir un code, rejoignez celui d’un ami, puis lancez vos parties.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
+            Challenges
+          </h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Créez un challenge pour obtenir un code, rejoignez celui d’un ami, puis lancez vos parties.
+          </p>
+        </div>
+
+        {notifSupported && (
+          <button
+            type="button"
+            onClick={onToggleNotifications}
+            disabled={notifPermission === 'denied'}
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border text-xs font-semibold transition-colors shrink-0 ${
+              notifPermission === 'denied'
+                ? 'border-slate-200 dark:border-slate-800 text-slate-400 cursor-not-allowed'
+                : notifActive
+                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                  : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 hover:border-amber-500'
+            }`}
+          >
+            {notifActive ? (
+              <Bell className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            ) : (
+              <BellOff className="w-3.5 h-3.5 text-slate-400" />
+            )}
+            <span>
+              {notifPermission === 'denied'
+                ? 'Notifications bloquées dans Chrome'
+                : notifActive
+                  ? 'Notifications activées'
+                  : 'Activer les notifications'}
+            </span>
+          </button>
+        )}
       </div>
 
       {/* Step 1 & Step 2: Create or Join */}
