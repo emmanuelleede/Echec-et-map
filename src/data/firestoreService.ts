@@ -125,11 +125,7 @@ export async function publishCampaignOnline(
   };
 
   try {
-    await withTimeout(
-      setDoc(doc(db, 'campaigns', campaign.id), onlineCampaign),
-      12000,
-      'Délai dépassé pour créer le challenge sur Firebase. Vérifiez les règles Firestore dans « Config Firebase ».'
-    );
+    await setDoc(doc(db, 'campaigns', campaign.id), onlineCampaign);
     return onlineCampaign;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
