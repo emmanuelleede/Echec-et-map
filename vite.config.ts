@@ -24,8 +24,8 @@ export default defineConfig(() => {
         manifest: {
           id: './',
           lang: 'fr',
-          name: 'Échecs & Conquête',
-          short_name: 'Échecs Map',
+          name: 'Échec et Map',
+          short_name: 'Échec et Map',
           description:
             "Jeu d'échecs stratégique inspiré de Risk : conquérez les pays du monde en équipe ou contre le bot.",
           theme_color: '#0B111E',

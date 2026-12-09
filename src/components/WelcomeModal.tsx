@@ -45,7 +45,7 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({ onComplete }) => {
       >
         <div className="space-y-1.5">
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
-            Bienvenue sur Échecs &amp; Conquête
+            Bienvenue sur Échec et Map
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-300">
             Entrez votre nom ou pseudo pour commencer votre première carte et lancer des challenges contre différents adversaires.

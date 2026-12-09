@@ -6,7 +6,12 @@ import {
   signOut,
   type User,
 } from 'firebase/auth';
-import { doc, getDocFromServer, initializeFirestore } from 'firebase/firestore';
+import {
+  doc,
+  enableNetwork,
+  getDocFromServer,
+  initializeFirestore,
+} from 'firebase/firestore';
 
 export const firebaseConfig = {
   apiKey: 'AIzaSyDMyAsW6hy3lS7nJuSVnyrLz563hm1366w',
@@ -20,7 +25,7 @@ export const firebaseConfig = {
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = initializeFirestore(app, {
-  experimentalForceLongPolling: true,
+  experimentalAutoDetectLongPolling: true,
 });
 export const googleProvider = new GoogleAuthProvider();
 
@@ -104,9 +109,33 @@ export async function signOutFirebase(): Promise<void> {
   await signOut(auth);
 }
 
+export async function ensureFirestoreOnline(): Promise<void> {
+  try {
+    await enableNetwork(db);
+  } catch {
+    // Ignore if already online or blocked
+  }
+}
+
 export function formatFirebaseHelpError(error: unknown): string {
-  const raw = error instanceof Error ? error.message : String(error);
-  if (raw.includes('auth/configuration-not-found') || raw.includes('auth/operation-not-allowed')) {
+  const rawString = error instanceof Error ? error.message : String(error);
+  let raw = rawString;
+
+  if (rawString.trim().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(rawString) as { error?: string };
+      if (parsed?.error) {
+        raw = parsed.error;
+      }
+    } catch {
+      // Keep original string if not valid JSON
+    }
+  }
+
+  if (
+    raw.includes('auth/configuration-not-found') ||
+    raw.includes('auth/operation-not-allowed')
+  ) {
     return 'Authentication Google n’est pas encore activée dans votre projet Firebase (echec-et-map). Ouvrez Authentication → Sign-in method → activez Google.';
   }
   if (raw.includes('auth/unauthorized-domain')) {
@@ -115,16 +144,32 @@ export function formatFirebaseHelpError(error: unknown): string {
   if (raw.includes('auth/popup-closed-by-user')) {
     return 'Fenêtre de connexion fermée avant la fin.';
   }
-  if (raw.includes('permission-denied') || raw.includes('Missing or insufficient permissions')) {
+  if (
+    raw.includes('permission-denied') ||
+    raw.includes('Missing or insufficient permissions')
+  ) {
     return 'Accès Firestore refusé par les règles de sécurité. Cliquez sur « Config Firebase » pour copier et publier les règles dans Firestore Database → Règles.';
   }
   if (
-    raw.includes('not-found') ||
-    raw.includes('database (default) does not exist') ||
+    raw.includes('Failed to get document') ||
     raw.includes('the client is offline') ||
-    raw.includes('unavailable')
+    raw.includes('unavailable') ||
+    raw.includes('network')
+  ) {
+    return 'Impossible de joindre le serveur Firestore pour le moment. Vérifiez votre connexion Internet (ou réessayez dans quelques secondes).';
+  }
+  if (
+    raw.includes('not-found') ||
+    raw.includes('database (default) does not exist')
   ) {
     return 'Firestore Database ne répond pas sur echec-et-map. Vérifiez dans votre console Firebase que la base Firestore (par défaut) est bien créée et publiée.';
+  }
+  if (
+    raw.startsWith('Aucun challenge') ||
+    raw.startsWith('Ce challenge') ||
+    raw.startsWith('Veuillez ')
+  ) {
+    return raw;
   }
   return `Erreur Firebase : ${raw}`;
 }

@@ -3,6 +3,7 @@ import {
   deleteField,
   doc,
   getDoc,
+  getDocs,
   getDocsFromServer,
   limit,
   onSnapshot,
@@ -25,7 +26,12 @@ import {
   TeamId,
 } from '../types/game';
 import { COUNTRIES_BY_ID } from './countries';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import {
+  db,
+  ensureFirestoreOnline,
+  handleFirestoreError,
+  OperationType,
+} from '../firebase';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -120,15 +126,32 @@ export async function joinOnlineCampaignByCode(
 
   const path = 'campaigns';
   let snap;
+  const q = query(
+    collection(db, path),
+    where('joinCode', '==', cleanCode),
+    limit(1)
+  );
   try {
-    const q = query(
-      collection(db, path),
-      where('joinCode', '==', cleanCode),
-      limit(1)
-    );
+    await ensureFirestoreOnline();
     snap = await getDocsFromServer(q);
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, path);
+  } catch (serverError) {
+    const msg =
+      serverError instanceof Error ? serverError.message : String(serverError);
+    if (
+      msg.includes('Failed to get document') ||
+      msg.includes('offline') ||
+      msg.includes('unavailable')
+    ) {
+      try {
+        await new Promise((resolve) => window.setTimeout(resolve, 350));
+        await ensureFirestoreOnline();
+        snap = await getDocs(q);
+      } catch (fallbackError) {
+        handleFirestoreError(fallbackError, OperationType.LIST, path);
+      }
+    } else {
+      handleFirestoreError(serverError, OperationType.LIST, path);
+    }
   }
 
   if (snap.empty) {

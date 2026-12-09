@@ -180,7 +180,7 @@ export const JoinChallengeModal: React.FC<JoinChallengeModalProps> = ({
         />
 
         {errorMsg && (
-          <div className="rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/60 px-3 py-2 text-xs text-rose-700 dark:text-rose-200">
+          <div className="rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/60 px-3 py-2 text-xs text-rose-700 dark:text-rose-200 break-words">
             {errorMsg}
           </div>
         )}

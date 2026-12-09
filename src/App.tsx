@@ -702,7 +702,7 @@ export function App() {
             }}
             className="font-display text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0 text-left focus:outline-none"
           >
-            Échecs &amp; Conquête
+            Échec et Map
           </button>
 
           {/* Zone 2: 4 clean single-line navigation links */}
