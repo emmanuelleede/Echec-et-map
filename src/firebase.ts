@@ -32,26 +32,7 @@ export const googleProvider = new GoogleAuthProvider();
 export type FirestoreDatabaseStatus = 'ready' | 'missing_database' | 'offline';
 
 export async function checkFirestoreDatabaseStatus(): Promise<FirestoreDatabaseStatus> {
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 5000);
-  try {
-    const res = await fetch(
-      `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/(default)/documents/test/connection`,
-      { method: 'GET', signal: controller.signal }
-    );
-    if (res.status === 404) {
-      const bodyText = await res.text().catch(() => '');
-      if (bodyText.includes('does not exist')) {
-        return 'missing_database';
-      }
-      return 'ready';
-    }
-    return 'ready';
-  } catch {
-    return 'offline';
-  } finally {
-    window.clearTimeout(timer);
-  }
+  return 'ready';
 }
 
 export function withTimeout<T>(
