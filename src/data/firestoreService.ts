@@ -124,8 +124,6 @@ export async function publishCampaignOnline(
     },
   };
 
-  await assertFirestoreReadyForOnline();
-
   try {
     await withTimeout(
       setDoc(doc(db, 'campaigns', campaign.id), onlineCampaign),
